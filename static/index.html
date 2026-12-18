@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PyChess SQL — 2D Chess</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="theme-wood">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">♞</span>
+      <div>
+        <h1>PyChess SQL</h1>
+        <span class="subtitle" id="modeBadge">Loading…</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-primary btn-sm" id="btnOpenModes" type="button">3 Modes</button>
+      <button class="btn btn-ghost btn-sm" id="btnOpenSaved" type="button">Saved / Replay</button>
+      <button class="btn btn-ghost btn-sm" id="btnOpenLeaderboard" type="button">Leaderboard</button>
+      <select id="themeSelect" class="select-sm" aria-label="Board theme">
+        <option value="wood">Classic Wood</option>
+        <option value="slate">Modern Slate</option>
+        <option value="emerald">Tournament Green</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="board-column">
+      <div class="player-bar" id="topPlayerBar">
+        <div class="player-meta">
+          <span class="color-pip" id="topColorPip"></span>
+          <span class="player-name" id="topPlayerName">Black</span>
+          <span class="elo-pill" id="topPlayerElo">1200</span>
+          <span class="turn-dot" id="topTurnDot" hidden>Turn</span>
+        </div>
+        <div class="captured-row" id="topCaptured"></div>
+      </div>
+
+      <div class="board-frame">
+        <div class="board-grid" id="boardGrid" role="grid" aria-label="Chess board"></div>
+      </div>
+
+      <div class="player-bar" id="bottomPlayerBar">
+        <div class="player-meta">
+          <span class="color-pip" id="bottomColorPip"></span>
+          <span class="player-name" id="bottomPlayerName">White</span>
+          <span class="elo-pill" id="bottomPlayerElo">1200</span>
+          <span class="turn-dot" id="bottomTurnDot" hidden>Turn</span>
+        </div>
+        <div class="captured-row" id="bottomCaptured"></div>
+      </div>
+
+      <div class="status-strip" id="statusBanner">Ready to play</div>
+
+      <div class="draw-offer-bar" id="drawOfferBar" hidden>
+        <span id="drawOfferText">Opponent offered a draw.</span>
+        <div class="draw-offer-actions">
+          <button class="btn btn-primary btn-sm" id="btnAcceptDraw" type="button">Accept</button>
+          <button class="btn btn-ghost btn-sm" id="btnDeclineDraw" type="button">Decline</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar" id="sidebarPanel">
+      <div class="sidebar-header">
+        <h2>Match Details</h2>
+        <button class="btn btn-ghost btn-sm mobile-only" id="btnCloseMoves" type="button">Done</button>
+      </div>
+
+      <div class="info-card" id="roomInfoCard" hidden>
+        <div class="room-row">
+          <span>LAN Room: <strong id="roomCodeText">------</strong></span>
+          <button class="btn btn-ghost btn-sm" id="btnCopyRoomUrl" type="button">Copy URL</button>
+        </div>
+        <small id="roomShareHint"></small>
+      </div>
+
+      <div class="controls-grid">
+        <button class="btn btn-ghost" id="btnUndo" type="button">Undo</button>
+        <button class="btn btn-ghost" id="btnFlipOrRotate" type="button">Flip Board</button>
+        <button class="btn btn-ghost" id="btnDraw" type="button">Draw</button>
+        <button class="btn btn-danger" id="btnResign" type="button">Resign</button>
+      </div>
+
+      <div class="replay-bar" id="replayBar" hidden>
+        <span class="replay-label" id="replayLabel">Replay 0 / 0</span>
+        <div class="replay-buttons">
+          <button class="btn btn-ghost btn-sm" id="btnRepStart" type="button" title="Start">|&lt;</button>
+          <button class="btn btn-ghost btn-sm" id="btnRepPrev" type="button" title="Previous">&lt;</button>
+          <button class="btn btn-ghost btn-sm" id="btnRepNext" type="button" title="Next">&gt;</button>
+          <button class="btn btn-ghost btn-sm" id="btnRepEnd" type="button" title="End">&gt;|</button>
+          <button class="btn btn-primary btn-sm" id="btnRepExit" type="button">Live</button>
+        </div>
+      </div>
+
+      <div class="moves-box">
+        <div class="moves-header">
+          <span>Move History (SAN)</span>
+          <span id="moveCountBadge">0 moves</span>
+        </div>
+        <div class="moves-list" id="movesList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Mobile bottom action dock -->
+  <nav class="mobile-dock" aria-label="Mobile game controls">
+    <button class="dock-btn" id="dockModes" type="button"><span>♟</span><small>Modes</small></button>
+    <button class="dock-btn" id="dockUndo" type="button"><span>↩</span><small>Undo</small></button>
+    <button class="dock-btn" id="dockFlip" type="button"><span>⟳</span><small id="dockFlipLabel">180°</small></button>
+    <button class="dock-btn" id="dockMoves" type="button"><span>☰</span><small>Moves</small></button>
+    <button class="dock-btn" id="dockSql" type="button"><span>★</span><small>SQL</small></button>
+  </nav>
+
+  <!-- 3-Mode Launcher Modal -->
+  <div class="modal-backdrop" id="modesModal" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="modesTitle">
+      <div class="modal-head">
+        <h2 id="modesTitle">Choose Game Mode</h2>
+        <button class="btn btn-ghost btn-sm" data-close="modesModal" type="button">✕</button>
+      </div>
+
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-tab="pvp" type="button">1. With Friends (2P)</button>
+        <button class="mode-tab" data-tab="ai" type="button">2. With Computer</button>
+        <button class="mode-tab" data-tab="lan" type="button">3. LAN 2-Player</button>
+      </div>
+
+      <!-- Tab 1: With Friends -->
+      <div class="tab-panel" id="tab-pvp">
+        <p class="tab-desc">
+          Local 2-player tabletop mode. The board stays <strong>fixed</strong> and Black's pieces can be
+          <strong>rotated 180°</strong> so your opponent sitting across from you sees them clearly.
+        </p>
+        <div class="form-grid">
+          <label>White Player (Bottom)
+            <input type="text" id="pvpWhiteName" value="Player 1" maxlength="24" />
+          </label>
+          <label>Black Player (Top)
+            <input type="text" id="pvpBlackName" value="Player 2" maxlength="24" />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="pvpTabletopRotate" checked />
+          <span>Rotate top player's pieces 180° (face-to-face tabletop view)</span>
+        </label>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="btnStartPvp" type="button">Start With Friends</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: With Computer -->
+      <div class="tab-panel" id="tab-ai" hidden>
+        <p class="tab-desc">
+          Challenge 5 Elo-calibrated AI bots stored in SQLite (500 to 1200 Elo).
+        </p>
+        <div class="form-grid">
+          <label>Your Username
+            <input type="text" id="aiHumanName" value="Player 1" maxlength="24" />
+          </label>
+          <label>Play As
+            <select id="aiHumanColor">
+              <option value="w">White</option>
+              <option value="b">Black</option>
+              <option value="random">Random</option>
+            </select>
+          </label>
+        </div>
+        <div class="ai-levels-grid" id="aiLevelsGrid"></div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="btnStartAi" type="button">Start Vs. Computer</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: LAN 2-Player -->
+      <div class="tab-panel" id="tab-lan" hidden>
+        <p class="tab-desc">
+          Play on two devices over the same Wi-Fi / LAN. Host a room and share the Room Code or mobile URL.
+        </p>
+        <div class="lan-split">
+          <div class="lan-box">
+            <h3>Host a Room</h3>
+            <label>Your Username
+              <input type="text" id="lanHostName" value="Player 1" maxlength="24" />
+            </label>
+            <label>Your Color
+              <select id="lanHostColor">
+                <option value="w">White</option>
+                <option value="b">Black</option>
+                <option value="random">Random</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" id="btnHostLan" type="button">Create LAN Room</button>
+          </div>
+
+          <div class="lan-box">
+            <h3>Join a Room</h3>
+            <label>Your Username
+              <input type="text" id="lanGuestName" value="Player 2" maxlength="24" />
+            </label>
+            <label>6-Character Room Code
+              <input type="text" id="lanJoinCode" placeholder="e.g. K7M2P9" maxlength="8" />
+            </label>
+            <button class="btn btn-primary" id="btnJoinLan" type="button">Join LAN Room</button>
+          </div>
+        </div>
+        <div class="lan-waiting-box" id="lanWaitingBox" hidden>
+          <p>Room <strong id="lanWaitCode"></strong> created! Waiting for opponent…</p>
+          <div class="lan-url-row">
+            <code id="lanShareUrl"></code>
+            <button class="btn btn-ghost btn-sm" id="btnCopyInvite" type="button">Copy Link</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Promotion Picker Modal -->
+  <div class="modal-backdrop" id="promoModal" hidden>
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Promote Pawn</h2>
+      </div>
+      <div class="promo-choices" id="promoChoices"></div>
+    </div>
+  </div>
+
+  <!-- Saved Games & Replay Modal -->
+  <div class="modal-backdrop" id="savedModal" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Saved Games &amp; SQL Replays</h2>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" id="btnSavedToLeaderboard" type="button">Leaderboard</button>
+          <button class="btn btn-ghost btn-sm" data-close="savedModal" type="button">✕</button>
+        </div>
+      </div>
+      <div class="table-scroll" id="savedGamesList"></div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div class="modal-backdrop" id="leaderboardModal" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>SQL Elo Leaderboard</h2>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" id="btnLeaderboardToSaved" type="button">Saved Games</button>
+          <button class="btn btn-ghost btn-sm" data-close="leaderboardModal" type="button">✕</button>
+        </div>
+      </div>
+      <div class="table-scroll" id="leaderboardList"></div>
+    </div>
+  </div>
+
+  <div class="drag-ghost" id="dragGhost" hidden></div>
+
+  <script src="/static/pieces.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
