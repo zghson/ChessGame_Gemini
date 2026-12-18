@@ -60,6 +60,25 @@ class TestChessService(unittest.TestCase):
         finally:
             self.svc.rooms.unsubscribe(code, q)
 
+    def test_castling_persistence_and_undo(self) -> None:
+        pvp = self.svc.create_pvp_game("Alice", "Bob", tabletop_rotated=True)
+        gid = pvp["game"]["id"]
+        for uci in ("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"):
+            state = self.svc.play_move(gid, uci)
+
+        king_moves = state["legal_moves"]["e1"]
+        castle_move = next((m for m in king_moves if m["uci"] == "e1g1"), None)
+        self.assertIsNotNone(castle_move)
+        self.assertTrue(castle_move["is_castling"])
+
+        after_castle = self.svc.play_move(gid, "e1g1")
+        self.assertEqual(after_castle["moves"][-1]["san"], "O-O")
+        self.assertEqual(after_castle["game"]["current_fen"].split()[0].split("/")[-1], "RNBQ1RK1")
+
+        after_undo = self.svc.undo_game(gid)
+        self.assertEqual(after_undo["game"]["current_fen"].split()[0].split("/")[-1], "RNBQK2R")
+        self.assertIn("K", after_undo["game"]["current_fen"].split()[2])
+
 
 if __name__ == "__main__":
     unittest.main()

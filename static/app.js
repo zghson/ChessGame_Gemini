@@ -157,7 +157,11 @@
         const legalTarget = targetsMap.get(sq);
         if (legalTarget) {
           const ind = document.createElement("span");
-          ind.className = legalTarget.is_capture || grid[sq] ? "legal-ring" : "legal-dot";
+          if (legalTarget.is_castling) {
+            ind.className = "legal-castle";
+          } else {
+            ind.className = legalTarget.is_capture || grid[sq] ? "legal-ring" : "legal-dot";
+          }
           sqEl.appendChild(ind);
         }
 
@@ -406,6 +410,19 @@
     });
   }
 
+  function resolveCastlingRookDrop(fromSq, toSq) {
+    const rookToKingDest = {
+      "e1:h1": "g1",
+      "e1:a1": "c1",
+      "e8:h8": "g8",
+      "e8:a8": "c8",
+    };
+    const mapped = rookToKingDest[`${fromSq}:${toSq}`];
+    if (!mapped) return toSq;
+    const legal = state.payload.legal_moves[fromSq] || [];
+    return legal.some((m) => m.to === mapped && m.is_castling) ? mapped : toSq;
+  }
+
   function sqFromPoint(clientX, clientY) {
     const el = document.elementFromPoint(clientX, clientY);
     const sqEl = el ? el.closest(".square") : null;
@@ -478,7 +495,8 @@
       ghost.hidden = true;
 
       if (moved) {
-        const toSq = sqFromPoint(e.clientX, e.clientY);
+        const rawTo = sqFromPoint(e.clientX, e.clientY);
+        const toSq = rawTo ? resolveCastlingRookDrop(fromSq, rawTo) : null;
         if (toSq && toSq !== fromSq) {
           const legal = state.payload.legal_moves[fromSq] || [];
           if (legal.some((m) => m.to === toSq)) {
